@@ -1,0 +1,58 @@
+---
+import { useUI, loc, path } from '~/i18n/ui';
+import type { Lang, Settings } from '~/lib/types';
+interface Props { lang: Lang; current: string; overlay?: boolean; settings: Settings; altPath: string; }
+const { lang, current, overlay = false, settings, altPath } = Astro.props;
+const t = useUI(lang);
+const keys = ['home', 'projects', 'services', 'contact'] as const;
+const items = keys.map((k) => ({ k, label: loc(settings.nav?.[k], lang) || t.nav[k], href: path(lang, k === 'home' ? '' : k) }));
+const isActive = (k: string) => (k === 'home' ? current === 'home' : current === k);
+const other = lang === 'en' ? 'vi' : 'en';
+---
+<header id="site-header" data-overlay={overlay ? '' : undefined}
+  class="group/h fixed inset-x-0 top-0 z-50 transition-[background-color,color,transform] duration-700 data-[overlay]:text-ivory [&.solid]:bg-ivory/92 [&.solid]:text-charcoal [&.solid]:backdrop-blur-md [&.hide]:-translate-y-full">
+  <div class="wrap flex h-20 items-center justify-between md:h-24">
+    <a href={path(lang)} class="flex items-center gap-3 font-serif text-[1.35rem] tracking-[0.34em] md:gap-4 md:text-[1.55rem]" aria-label="CASA VERA"><span class="logo-mark" aria-hidden="true"></span>CASA&nbsp;VERA</a>
+    <nav class="hidden items-center gap-10 md:flex" aria-label="Primary">
+      {items.map((i) => <a href={i.href} class="label link-u" aria-current={isActive(i.k) ? 'page' : undefined}>{i.label}</a>)}
+      <span class="flex items-center gap-3 border-l border-current/30 pl-8 label">
+        <span aria-current="true" class="opacity-100">{lang.toUpperCase()}</span>
+        <span class="opacity-40" aria-hidden="true">/</span>
+        <a href={altPath} hreflang={other} lang={other} class="link-u opacity-60 hover:opacity-100" aria-label={other === 'vi' ? 'Tiếng Việt' : 'English'}>{other.toUpperCase()}</a>
+      </span>
+    </nav>
+    <button id="menu-btn" class="label flex h-11 items-center gap-3 md:hidden" aria-expanded="false" aria-controls="mobile-menu">
+      <span>{t.menu}</span>
+      <span class="relative block h-[7px] w-6" aria-hidden="true"><i class="absolute inset-x-0 top-0 h-px bg-current transition-transform duration-500"></i><i class="absolute inset-x-0 bottom-0 h-px bg-current transition-transform duration-500"></i></span>
+    </button>
+  </div>
+</header>
+
+<div id="mobile-menu" class="invisible fixed inset-0 z-40 flex flex-col justify-between bg-charcoal px-6 pb-10 pt-28 text-ivory opacity-0 transition-[opacity,visibility] duration-500 data-[open]:visible data-[open]:opacity-100 md:hidden" aria-hidden="true">
+  <nav class="flex flex-col gap-2" aria-label="Mobile">
+    {items.map((i, n) => <a href={i.href} style={`--d:${n * 70}ms`} class="mm-item font-serif text-5xl leading-tight opacity-0 translate-y-4 transition duration-700" aria-current={isActive(i.k) ? 'page' : undefined}>{i.label}</a>)}
+  </nav>
+  <div class="label flex items-center justify-between text-taupe">
+    <span>{settings.email}</span>
+    <span class="flex gap-3"><span class="text-ivory">{lang.toUpperCase()}</span>/<a href={altPath} class="hover:text-ivory" hreflang={other} lang={other}>{other.toUpperCase()}</a></span>
+  </div>
+</div>
+
+<style is:global>
+  #mobile-menu[data-open] .mm-item { opacity: 1; transform: none; transition-delay: var(--d); }
+  #mobile-menu .mm-item[aria-current='page'] { color: var(--color-sand); font-style: italic; }
+  #menu-btn[aria-expanded='true'] i:first-child { transform: translateY(3px) rotate(45deg); }
+  #menu-btn[aria-expanded='true'] i:last-child { transform: translateY(-3px) rotate(-45deg); }
+  #site-header.menu-open { color: var(--color-ivory) !important; background: transparent !important; backdrop-filter: none !important; }
+</style>
+<style is:global>
+  #site-header.solid { color: var(--color-charcoal); }
+</style>
+<style is:global>
+  #site-header[data-overlay]:not(.solid):not(.menu-open)::before { content: ''; position: absolute; inset: 0 0 -3rem; background: linear-gradient(rgba(37,37,37,.38), transparent); z-index: -1; pointer-events: none; }
+</style>
+<style is:global>
+  /* Logo mark tinted with the header colour (ivory over hero, charcoal once solid) */
+  .logo-mark { display: block; flex: none; width: 2rem; height: 2.15rem; background: currentColor; -webkit-mask: url('/logo-mark.png') center / contain no-repeat; mask: url('/logo-mark.png') center / contain no-repeat; }
+  @media (min-width: 768px) { .logo-mark { width: 2.3rem; height: 2.45rem; } }
+</style>

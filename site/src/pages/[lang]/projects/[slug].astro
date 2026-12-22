@@ -1,0 +1,131 @@
+---
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import Pic from '~/components/Pic.astro';
+import { getProjects, imgUrl } from '~/lib/content';
+import { layoutGallery } from '~/lib/gallery';
+import { loc, path, useUI, languages } from '~/i18n/ui';
+import type { Lang } from '~/lib/types';
+
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  return languages.flatMap((lang) => projects.map((p, i) => ({
+    params: { lang, slug: p.slug },
+    props: { project: p, prev: projects[(i - 1 + projects.length) % projects.length], next: projects[(i + 1) % projects.length], single: projects.length === 1 },
+  })));
+}
+const lang = Astro.params.lang as Lang;
+const { project: p, prev, next, single } = Astro.props;
+const t = useUI(lang);
+const rows = layoutGallery(p.gallery);
+const paragraphs = (s: string) => s.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+const meta: [string, string][] = ([
+  [t.location, loc(p.location, lang)], [t.type, t.categories[p.category]],
+  [t.area, p.area ? `${p.area} m²` : ''], [t.year, String(p.year)],
+] as [string, string][]).filter(([, v]) => v);
+const extras: [string, string][] = ([
+  [t.style, loc(p.designStyle, lang)], [t.materials, loc(p.materials, lang)], [t.palette, loc(p.colorPalette, lang)],
+  [t.challenges, loc(p.designChallenges, lang)], [t.features, loc(p.specialFeatures, lang)],
+] as [string, string][]).filter(([, v]) => v);
+const title = loc(p.seoTitle, lang) || loc(p.title, lang);
+const desc = loc(p.seoDescription, lang) || loc(p.shortDescription, lang);
+const all = p.gallery;
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'CreativeWork', name: loc(p.title, lang), description: desc,
+  image: imgUrl(p.cover.src, 1600), dateCreated: String(p.year), locationCreated: loc(p.location, lang),
+  creator: { '@type': 'Organization', name: 'CASA VERA' }, inLanguage: lang,
+};
+---
+<BaseLayout lang={lang} current="projects" rest={`projects/${p.slug}`} title={title} description={desc} ogImage={imgUrl(p.cover.src, 1200)} overlay jsonLd={jsonLd}>
+  <!-- HERO -->
+  <section class="relative isolate h-[88svh] min-h-[480px] overflow-hidden bg-charcoal">
+    <div class="hero-img absolute inset-0"><Pic img={p.cover} lang={lang} priority sizes="100vw" widths={[800, 1280, 1800, 2400]} /></div>
+    <div class="absolute inset-0 bg-charcoal/20"></div>
+  </section>
+
+  <!-- TITLE + META -->
+  <section class="wrap mt-14 md:mt-24">
+    <p class="label hero-in mb-5 text-charcoal/75"><a href={path(lang, 'projects')} class="link-u">← {t.projectsTitle}</a></p>
+    <h1 class="h1 hero-in max-w-[16ch]" style="--d:150ms">{loc(p.title, lang)}</h1>
+    <dl class="mt-12 grid grid-cols-2 gap-x-8 gap-y-8 border-t border-charcoal/15 pt-8 md:mt-20 md:grid-cols-4">
+      {meta.map(([k, v]) => <div data-reveal><dt class="label mb-2 text-charcoal/65">{k}</dt><dd class="font-serif text-xl md:text-2xl">{v}</dd></div>)}
+    </dl>
+  </section>
+
+  <!-- CONCEPT -->
+  <section class="wrap mt-24 grid gap-10 md:mt-40 md:grid-cols-12">
+    <h2 class="label text-charcoal/75 md:col-span-3" data-reveal>{t.concept}</h2>
+    <div class="prose-p lead md:col-span-7 md:col-start-5" data-reveal>
+      {paragraphs(loc(p.description, lang)).map((x) => <p>{x}</p>)}
+    </div>
+  </section>
+
+  {extras.length > 0 && (
+    <section class="wrap mt-20 grid gap-10 md:mt-32 md:grid-cols-12">
+      <h2 class="label text-charcoal/75 md:col-span-3" data-reveal>{t.details}</h2>
+      <dl class="grid gap-x-12 gap-y-8 md:col-span-7 md:col-start-5 md:grid-cols-2">
+        {extras.map(([k, v]) => <div data-reveal><dt class="label mb-2 text-charcoal/65">{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+    </section>
+  )}
+
+  <!-- GALLERY -->
+  {rows.length > 0 && (
+    <section class="mt-28 md:mt-48" aria-label={t.gallery} id="gallery">
+      <div class="space-y-6 md:space-y-10">
+        {(() => { let n = -1; return rows.map((row) => {
+          const cell = (img: typeof all[number], sizes: string, cls = '') => { n++; const idx = n; return (
+            <figure class={cls} data-reveal="img">
+              <a href={imgUrl(img.src, 2400, 82)} data-lb data-index={idx} data-caption={loc(img.caption, lang)} data-alt={loc(img.alt, lang)} class="zoom block cursor-zoom-in overflow-hidden bg-cream" style={`aspect-ratio:${img.w}/${img.h}`} aria-label={loc(img.alt, lang) || `${loc(p.title, lang)} ${idx + 1}`}>
+                <Pic img={img} lang={lang} sizes={sizes} />
+              </a>
+              {loc(img.caption, lang) && <figcaption class="label mt-3 text-charcoal/70">{loc(img.caption, lang)}</figcaption>}
+            </figure>); };
+          if (row.kind === 'full') return <div class="mx-auto max-w-[1760px] md:px-[clamp(1.25rem,4vw,4rem)]">{cell(row.items[0], '100vw')}</div>;
+          if (row.kind === 'single') return <div class={`wrap md:grid md:grid-cols-12`}>{cell(row.items[0], '(min-width:768px) 50vw, 100vw', row.flip ? 'md:col-span-6 md:col-start-6' : 'md:col-span-6')}</div>;
+          const [a, b] = row.items;
+          return <div class="wrap grid items-end gap-6 md:grid-cols-12 md:gap-10">
+            {cell(a, '(min-width:768px) 45vw, 100vw', row.flip ? 'md:col-span-7 md:order-2' : 'md:col-span-5')}
+            {cell(b, '(min-width:768px) 50vw, 100vw', row.flip ? 'md:col-span-5 md:order-1' : 'md:col-span-7')}
+          </div>;
+        }); })()}
+      </div>
+    </section>
+  )}
+
+  <!-- PREV / NEXT -->
+  {!single && (
+    <nav class="wrap mt-32 grid border-y border-charcoal/15 md:mt-48 md:grid-cols-2" aria-label="Project navigation">
+      <a href={path(lang, `projects/${prev.slug}`)} class="group py-10 md:border-r md:border-charcoal/15 md:py-16">
+        <p class="label mb-3 text-charcoal/65">← {t.prev}</p>
+        <p class="font-serif text-3xl transition-transform duration-700 group-hover:-translate-x-2 md:text-5xl">{loc(prev.title, lang)}</p>
+      </a>
+      <a href={path(lang, `projects/${next.slug}`)} class="group border-t border-charcoal/15 py-10 md:border-t-0 md:py-16 md:pl-12 md:text-right">
+        <p class="label mb-3 text-charcoal/65">{t.next} →</p>
+        <p class="font-serif text-3xl transition-transform duration-700 group-hover:translate-x-2 md:text-5xl">{loc(next.title, lang)}</p>
+      </a>
+    </nav>
+  )}
+
+  <!-- CTA -->
+  <section class="wrap mt-28 text-center md:mt-44" data-reveal>
+    <p class="label mb-6 text-charcoal/75">{t.haveProject}</p>
+    <a href={path(lang, 'contact')} class="display link-u inline-block font-serif italic">{t.letsTalk}</a>
+  </section>
+
+  <!-- LIGHTBOX -->
+  <dialog id="lightbox" class="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-charcoal/96 p-0 text-ivory backdrop:bg-transparent" aria-label={t.gallery}>
+    <div class="flex h-full flex-col">
+      <div class="label flex items-center justify-between px-6 py-5"><span id="lb-count" aria-live="polite"></span><button id="lb-close" type="button" class="link-u">{t.close} ✕</button></div>
+      <div class="relative flex min-h-0 flex-1 items-center justify-center px-4 md:px-20">
+        <button id="lb-prev" type="button" class="label absolute left-3 top-1/2 z-10 -translate-y-1/2 p-3 md:left-6" aria-label={t.previous}>←</button>
+        <img id="lb-img" alt="" class="max-h-full max-w-full object-contain transition-opacity duration-300" />
+        <button id="lb-next" type="button" class="label absolute right-3 top-1/2 z-10 -translate-y-1/2 p-3 md:right-6" aria-label={t.nextImg}>→</button>
+      </div>
+      <p id="lb-cap" class="label min-h-[3.5rem] px-6 py-5 text-center text-ivory/70"></p>
+    </div>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import '~/scripts/lightbox';
+</script>

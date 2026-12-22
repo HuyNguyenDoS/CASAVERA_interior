@@ -1,0 +1,86 @@
+---
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { getSettings } from '~/lib/content';
+import { loc, useUI, languages } from '~/i18n/ui';
+import type { Lang } from '~/lib/types';
+
+export const getStaticPaths = () => languages.map((lang) => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+const t = useUI(lang);
+const s = await getSettings();
+const turnstile = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+const types = Object.entries(t.projectTypes);
+const socials = [['Facebook', s.social.facebook], ['Instagram', s.social.instagram], ['TikTok', s.social.tiktok]].filter(([, u]) => u) as [string, string][];
+---
+<BaseLayout lang={lang} current="contact" rest="contact" title={t.nav.contact} description={t.contactLead}>
+  <section class="wrap grid gap-16 md:grid-cols-12 md:gap-8">
+    <div class="md:col-span-5">
+      <h1 class="h1 hero-in">{t.contactTitle}</h1>
+      <p class="lead hero-in mt-8" style="--d:200ms">{t.contactLead}</p>
+
+      <dl class="mt-16 space-y-8" data-reveal>
+        <div><dt class="label mb-2 text-charcoal/65">Email</dt><dd><a class="link-u font-serif text-2xl" href={`mailto:${s.email}`}>{s.email}</a></dd></div>
+        <div><dt class="label mb-2 text-charcoal/65">{lang === 'vi' ? 'Điện thoại' : 'Phone'}</dt><dd><a class="link-u font-serif text-2xl" href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a></dd></div>
+        <div><dt class="label mb-2 text-charcoal/65">{lang === 'vi' ? 'Địa chỉ' : 'Studio'}</dt><dd class="font-serif text-2xl">{loc(s.address, lang)}</dd></div>
+        <div><dt class="label mb-2 text-charcoal/65">{t.followUs}</dt><dd class="label flex gap-6">{socials.map(([n, u]) => <a class="link-u" href={u} target="_blank" rel="noopener noreferrer">{n}</a>)}</dd></div>
+      </dl>
+
+      <div class="mt-14 aspect-[4/3] overflow-hidden bg-cream" data-reveal>
+        {s.mapEmbedUrl
+          ? <iframe src={s.mapEmbedUrl} title="Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="h-full w-full border-0 grayscale"></iframe>
+          : <div class="label flex h-full items-center justify-center text-charcoal/65">{t.mapPlaceholder}</div>}
+      </div>
+    </div>
+
+    <form id="contact-form" class="space-y-9 md:col-span-6 md:col-start-7" novalidate data-reveal
+      data-ok={t.form.ok} data-err={t.form.err} data-sending={t.form.sending} data-send={t.form.send} data-lang={lang}>
+      <div class="grid gap-9 md:grid-cols-2">
+        <label class="block"><span class="label text-charcoal/75">{t.form.name} *</span><input class="field" name="name" required minlength="2" maxlength="100" autocomplete="name" /></label>
+        <label class="block"><span class="label text-charcoal/75">{t.form.email} *</span><input class="field" type="email" name="email" required maxlength="200" autocomplete="email" /></label>
+        <label class="block"><span class="label text-charcoal/75">{t.form.phone} *</span><input class="field" type="tel" name="phone" required maxlength="30" autocomplete="tel" inputmode="tel" /></label>
+        <label class="block"><span class="label text-charcoal/75">{t.form.type} *</span>
+          <select class="field" name="projectType" required><option value="">{t.form.choose}</option>{types.map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+      </div>
+      <label class="block"><span class="label text-charcoal/75">{t.form.budget}</span>
+        <select class="field" name="budget"><option value="">{t.form.choose}</option>{t.budgets.map((b) => <option value={b}>{b}</option>)}</select></label>
+      <label class="block"><span class="label text-charcoal/75">{t.form.message} *</span><textarea class="field min-h-40 resize-y" name="message" required minlength="10" maxlength="5000" rows="5"></textarea></label>
+
+      <!-- honeypot: real users never see or fill this -->
+      <div class="absolute -left-[9999px]" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <input type="hidden" name="lang" value={lang} />
+      {turnstile && <div class="cf-turnstile" data-sitekey={turnstile}></div>}
+      {turnstile && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+
+      <div class="flex flex-wrap items-center gap-8">
+        <button type="submit" class="btn label" id="cf-submit"><span id="cf-label">{t.form.send}</span><span class="arrow" aria-hidden="true">→</span></button>
+        <p id="cf-status" role="status" aria-live="polite" class="text-charcoal/80"></p>
+      </div>
+    </form>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('contact-form') as HTMLFormElement;
+  const status = document.getElementById('cf-status')!;
+  const btn = document.getElementById('cf-submit') as HTMLButtonElement;
+  const label = document.getElementById('cf-label')!;
+  const loadedAt = Date.now();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const data = Object.fromEntries(new FormData(form).entries());
+    btn.disabled = true; label.textContent = form.dataset.sending!; status.textContent = '';
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...data, elapsed: Date.now() - loadedAt }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      status.textContent = form.dataset.ok!; form.reset();
+    } catch {
+      status.textContent = form.dataset.err!;
+    } finally {
+      btn.disabled = false; label.textContent = form.dataset.send!;
+    }
+  });
+</script>

@@ -1,0 +1,25 @@
+---
+import Pic from './Pic.astro';
+import { loc, path, useUI } from '~/i18n/ui';
+import type { Lang, Project } from '~/lib/types';
+interface Props { project: Project; lang: Lang; slot?: number; sizes?: string; priority?: boolean; showYear?: boolean; }
+const { project: p, lang, slot, sizes = '(min-width:768px) 55vw, 100vw', priority = false } = Astro.props;
+const t = useUI(lang);
+---
+<article data-slot={slot} data-category={p.category} data-reveal class="project-card">
+  <a href={path(lang, `projects/${p.slug}`)} class="group block" aria-label={loc(p.title, lang)}>
+    <div class="ratio zoom relative overflow-hidden bg-cream">
+      <Pic img={p.cover} lang={lang} sizes={sizes} priority={priority} />
+      <div class="pointer-events-none absolute inset-0 flex items-end bg-charcoal/0 p-6 text-ivory transition-colors duration-700 group-hover:bg-charcoal/25 max-md:hidden">
+        <p class="label translate-y-3 opacity-0 transition duration-700 group-hover:translate-y-0 group-hover:opacity-100">{t.categories[p.category]} — {p.year}</p>
+      </div>
+    </div>
+    <div class="mt-5 flex items-baseline justify-between gap-6">
+      <div>
+        <h3 class="font-serif text-2xl md:text-3xl"><span class="link-u">{loc(p.title, lang)}</span></h3>
+        <p class="label mt-2 text-charcoal/75">{loc(p.location, lang)}</p>
+      </div>
+      <p class="label shrink-0 text-charcoal/75 md:hidden">{t.categories[p.category]} · {p.year}</p>
+    </div>
+  </a>
+</article>

@@ -1,0 +1,22 @@
+---
+import { imgUrl, srcset } from '~/lib/content';
+import { loc } from '~/i18n/ui';
+import type { Img, Lang } from '~/lib/types';
+interface Props { img: Img; lang: Lang; sizes: string; priority?: boolean; class?: string; fill?: boolean; alt?: string; widths?: number[]; }
+const { img, lang, sizes, priority = false, class: cls = '', fill = true, alt, widths = [480, 800, 1200, 1800, 2400] } = Astro.props;
+const pos = img.focal ? `${(img.focal.x * 100).toFixed(1)}% ${(img.focal.y * 100).toFixed(1)}%` : undefined;
+const altText = alt ?? loc(img.alt, lang);
+---
+<img
+  src={imgUrl(img.src, 1200)}
+  srcset={srcset(img.src, widths, img.w)}
+  sizes={sizes}
+  width={img.w}
+  height={img.h}
+  alt={altText}
+  loading={priority ? 'eager' : 'lazy'}
+  fetchpriority={priority ? 'high' : 'auto'}
+  decoding={priority ? 'sync' : 'async'}
+  class:list={[fill && 'h-full w-full object-cover', cls]}
+  style={pos ? `object-position:${pos}` : undefined}
+/>

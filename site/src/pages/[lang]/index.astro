@@ -1,0 +1,45 @@
+---
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import Pic from '~/components/Pic.astro';
+import ProjectCard from '~/components/ProjectCard.astro';
+import { getFeatured, getHome, getServices, imgUrl } from '~/lib/content';
+import { loc, path, useUI, languages } from '~/i18n/ui';
+import type { Lang } from '~/lib/types';
+
+export const getStaticPaths = () => languages.map((lang) => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+const t = useUI(lang);
+const [home, featured, services] = await Promise.all([getHome(), getFeatured(), getServices()]);
+---
+<BaseLayout lang={lang} current="home" overlay ogImage={imgUrl(home.heroImage.src, 1200)}>
+  <!-- HERO -->
+  <section class="relative isolate flex h-[100svh] min-h-[560px] items-end overflow-hidden bg-charcoal text-ivory">
+    <div class="hero-img absolute inset-0 -z-10">
+      <Pic img={home.heroImage} lang={lang} priority sizes="100vw" widths={[800, 1280, 1800, 2400, 2800]} />
+    </div>
+    <div class="absolute inset-0 -z-10 bg-charcoal/30"></div>
+    <div class="wrap pb-16 md:pb-24">
+      <p class="label hero-in mb-6" style="--d:500ms">CASA VERA — Interior Design &amp; Build</p>
+      <h1 class="display hero-in max-w-[14ch]" style="--d:700ms">{loc(home.heroHeadline, lang)}</h1>
+      <div class="mt-8 flex flex-col gap-8 md:mt-12 md:flex-row md:items-end md:justify-between">
+        <p class="hero-in max-w-md text-lg text-ivory/85" style="--d:1000ms">{loc(home.heroDescription, lang)}</p>
+        <a href={path(lang, 'projects')} class="btn btn-light label hero-in self-start" style="--d:1200ms">{t.exploreProjects}<span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURED -->
+  <section class="wrap pt-28 md:pt-44" aria-labelledby="featured-h">
+    <div class="mb-14 flex items-end justify-between gap-6 md:mb-24" data-reveal>
+      <div>
+        <p class="label mb-4 text-charcoal/75">{t.selectedWork}</p>
+        <h2 id="featured-h" class="h2">{t.projectsTitle}</h2>
+      </div>
+      <a href={path(lang, 'projects')} class="label link-u shrink-0">{t.viewAll} →</a>
+    </div>
+    <div class="pgrid flex flex-col gap-14">
+      {featured.map((p, i) => <ProjectCard project={p} lang={lang} slot={i % 6} sizes={i % 6 === 0 || i % 6 === 3 ? '(min-width:768px) 58vw, 100vw' : '(min-width:768px) 38vw, 100vw'} />)}
+    </div>
+  </section>
+
+  

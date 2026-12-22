@@ -1,0 +1,13 @@
+Website
+        cd site
+        npm install
+        cp .env.example .env
+        npm run dev
+
+Studio
+        cd studio
+        npm install --legacy-peer-deps
+        npx sanity login
+        npx sanity init --env
+
+        npm run dev

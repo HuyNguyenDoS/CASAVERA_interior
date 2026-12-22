@@ -1,0 +1,54 @@
+---
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import ProjectCard from '~/components/ProjectCard.astro';
+import { getProjects } from '~/lib/content';
+import { useUI, languages } from '~/i18n/ui';
+import type { Lang } from '~/lib/types';
+
+export const getStaticPaths = () => languages.map((lang) => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+const t = useUI(lang);
+const projects = await getProjects();
+const filters = ['all', 'residential', 'commercial', 'apartment', 'townhouse', 'villa'] as const;
+---
+<BaseLayout lang={lang} current="projects" rest="projects" title={t.projectsTitle} description={t.projectsLead}>
+  <section class="wrap">
+    <div class="grid gap-8 md:grid-cols-12 md:items-end">
+      <h1 class="h1 hero-in md:col-span-7">{t.projectsTitle}</h1>
+      <p class="lead hero-in md:col-span-4 md:col-start-9" style="--d:200ms">{t.projectsLead}</p>
+    </div>
+
+    <nav class="label mt-14 flex flex-wrap gap-x-8 gap-y-3 md:mt-24" aria-label={t.projectsTitle} id="filters">
+      {filters.map((f, i) => (
+        <button type="button" data-filter={f} aria-pressed={i === 0 ? 'true' : 'false'} class="link-u text-charcoal/65 transition-colors aria-pressed:text-charcoal aria-pressed:[background-size:100%_1px]">{t.filters[f]}</button>
+      ))}
+    </nav>
+
+    <div class="pgrid mt-12 flex flex-col gap-14 md:mt-20" id="grid">
+      {projects.map((p, i) => <ProjectCard project={p} lang={lang} slot={i % 6} priority={i < 2} sizes={i % 6 === 0 || i % 6 === 3 ? '(min-width:768px) 58vw, 100vw' : '(min-width:768px) 38vw, 100vw'} />)}
+    </div>
+    <p id="empty" class="label mt-20 text-charcoal/75" hidden>—</p>
+  </section>
+</BaseLayout>
+
+<script>
+  const RES = ['apartment', 'townhouse', 'villa'];
+  const cards = [...document.querySelectorAll<HTMLElement>('#grid > article')];
+  const btns = [...document.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+  const empty = document.getElementById('empty')!;
+  const match = (f: string, c: string) => f === 'all' || f === c || (f === 'residential' && RES.includes(c));
+  function apply(f: string) {
+    let n = 0;
+    cards.forEach((c) => {
+      const show = match(f, c.dataset.category!);
+      c.hidden = !show;
+      if (show) { c.dataset.slot = String(n++ % 6); c.classList.add('in'); }
+    });
+    btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === f)));
+    empty.hidden = n > 0;
+    history.replaceState(null, '', f === 'all' ? location.pathname : `#${f}`);
+  }
+  btns.forEach((b) => b.addEventListener('click', () => apply(b.dataset.filter!)));
+  const initial = location.hash.slice(1);
+  if (btns.some((b) => b.dataset.filter === initial)) apply(initial);
+</script>

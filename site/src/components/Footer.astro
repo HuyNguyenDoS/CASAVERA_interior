@@ -1,0 +1,34 @@
+---
+import { useUI, loc, path } from '~/i18n/ui';
+import type { Lang, Settings } from '~/lib/types';
+interface Props { lang: Lang; settings: Settings; altPath: string; }
+const { lang, settings, altPath } = Astro.props;
+const t = useUI(lang);
+const other = lang === 'en' ? 'vi' : 'en';
+const socials = [['Facebook', settings.social.facebook], ['Instagram', settings.social.instagram], ['TikTok', settings.social.tiktok]].filter(([, u]) => u) as [string, string][];
+---
+<footer class="mt-32 bg-charcoal text-ivory md:mt-48">
+  <div class="wrap grid gap-16 py-20 md:grid-cols-12 md:py-28">
+    <div class="md:col-span-5">
+      <a href={path(lang)} class="font-serif text-4xl tracking-[0.34em]">CASA&nbsp;VERA</a>
+      <p class="label mt-4 text-taupe">{t.footerTag}</p>
+      <p class="mt-10 text-ivory/70">{loc(settings.address, lang)}</p>
+    </div>
+    <div class="md:col-span-3 md:col-start-7">
+      <p class="label mb-5 text-taupe">{t.nav.contact}</p>
+      <p><a class="link-u" href={`mailto:${settings.email}`}>{settings.email}</a></p>
+      <p class="mt-1"><a class="link-u" href={`tel:${settings.phone.replace(/\s/g, '')}`}>{settings.phone}</a></p>
+    </div>
+    <div class="md:col-span-2">
+      <p class="label mb-5 text-taupe">{t.followUs}</p>
+      <ul class="space-y-1">{socials.map(([n, u]) => <li><a class="link-u" href={u} target="_blank" rel="noopener noreferrer">{n}</a></li>)}</ul>
+    </div>
+    <div class="md:col-span-1">
+      <p class="label mb-5 text-taupe">{t.language}</p>
+      <p class="label flex gap-3"><span>{lang.toUpperCase()}</span><span class="opacity-40">/</span><a href={altPath} hreflang={other} lang={other} class="link-u opacity-70 hover:opacity-100">{other.toUpperCase()}</a></p>
+    </div>
+  </div>
+  <div class="wrap border-t border-ivory/10 py-6">
+    <p class="label text-taupe">© {new Date().getFullYear()} CASA VERA. {t.rights}</p>
+  </div>
+</footer>
